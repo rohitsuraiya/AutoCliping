@@ -3,20 +3,27 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI Video Clipper Bot API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: Bot users
+  - name: jobs
+    description: Clip jobs
+  - name: stats
+    description: Dashboard statistics
+  - name: broadcast
+    description: Broadcast messages
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +31,369 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all users
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: premium
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: Not found
+
+  /users/{id}/premium:
+    patch:
+      operationId: updateUserPremium
+      tags: [users]
+      summary: Grant or revoke premium
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PremiumUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}/ban:
+    patch:
+      operationId: updateUserBan
+      tags: [users]
+      summary: Ban or unban a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BanUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List all jobs
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, processing, completed, failed]
+        - name: userId
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobListResponse"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /stats/activity:
+    get:
+      operationId: getActivity
+      tags: [stats]
+      summary: Get recent activity (jobs per day for last 14 days)
+      responses:
+        "200":
+          description: Activity data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityPoint"
+
+  /broadcast:
+    post:
+      operationId: sendBroadcast
+      tags: [broadcast]
+      summary: Send a broadcast message to all users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BroadcastInput"
+      responses:
+        "200":
+          description: Broadcast result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BroadcastResult"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    User:
+      type: object
+      required: [id, telegramId, username, isPremium, isBanned, clipsCreated, jobsCount, createdAt]
+      properties:
+        id:
+          type: integer
+        telegramId:
+          type: string
+        username:
+          type: ["string", "null"]
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        isPremium:
+          type: boolean
+        isBanned:
+          type: boolean
+        clipsCreated:
+          type: integer
+        jobsCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        lastActiveAt:
+          type: ["string", "null"]
+          format: date-time
+
+    UserListResponse:
+      type: object
+      required: [users, total, page, limit]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    PremiumUpdate:
+      type: object
+      required: [isPremium]
+      properties:
+        isPremium:
+          type: boolean
+
+    BanUpdate:
+      type: object
+      required: [isBanned]
+      properties:
+        isBanned:
+          type: boolean
+
+    Job:
+      type: object
+      required: [id, userId, videoUrl, style, clipLength, faceTracking, autoReframe, captionType, outputFormat, clipQuantity, status, clipsGenerated, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        telegramUsername:
+          type: ["string", "null"]
+        videoUrl:
+          type: string
+        style:
+          type: string
+        clipLength:
+          type: string
+        faceTracking:
+          type: boolean
+        autoReframe:
+          type: boolean
+        captionType:
+          type: string
+        outputFormat:
+          type: string
+        clipQuantity:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        clipsGenerated:
+          type: integer
+        errorMessage:
+          type: ["string", "null"]
+        startedAt:
+          type: ["string", "null"]
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    JobListResponse:
+      type: object
+      required: [jobs, total, page, limit]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    DashboardStats:
+      type: object
+      required: [totalUsers, activeUsers, totalClips, totalVideos, premiumUsers, pendingJobs, completedJobs, failedJobs]
+      properties:
+        totalUsers:
+          type: integer
+        activeUsers:
+          type: integer
+        totalClips:
+          type: integer
+        totalVideos:
+          type: integer
+        premiumUsers:
+          type: integer
+        pendingJobs:
+          type: integer
+        completedJobs:
+          type: integer
+        failedJobs:
+          type: integer
+
+    ActivityPoint:
+      type: object
+      required: [date, jobs, clips]
+      properties:
+        date:
+          type: string
+        jobs:
+          type: integer
+        clips:
+          type: integer
+
+    BroadcastInput:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        premiumOnly:
+          type: boolean
+
+    BroadcastResult:
+      type: object
+      required: [sent, failed, total]
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
+        total:
+          type: integer
